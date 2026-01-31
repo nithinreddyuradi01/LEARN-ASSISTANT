@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Visual Learning{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <h1 class="page-title">
+        <span class="page-icon">📊</span>
+        Image Visualization
+    </h1>
+    <p class="page-subtitle">
+        Generate AI-powered diagrams to visually understand Machine Learning concepts.
+    </p>
+</section>
+
+<section class="section">
+    <div class="content-grid">
+
+        <!-- Input Panel -->
+        <div class="input-panel">
+            <h3 class="panel-title">What would you like to visualize?</h3>
+
+            <div class="form-group">
+                <label for="topic-select">📚 Machine Learning Topic</label>
+                <select id="topic-select" class="form-select">
+                    <option value="">-- Select a topic --</option>
+                    {% for topic in topics %}
+                    <option value="{{ topic.id }}">{{ topic.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="custom-topic">Or describe your diagram</label>
+                <input type="text" id="custom-topic" class="form-input"
+                    placeholder="e.g., CNN architecture with convolution, pooling, and dense layers">
+            </div>
+
+            <div class="form-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="use-ai" checked>
+                    <span>Use AI to generate diagram</span>
+                </label>
+            </div>
+
+            <button id="generate-btn" class="btn btn-primary btn-full">
+                🎨 Generate Diagram
+            </button>
+        </div>
+
+        <!-- Output Panel -->
+        <div class="output-panel" id="output-panel">
+            <div class="output-placeholder">
+                <span class="placeholder-icon">📊</span>
+                <p>Enter a topic and generate a visual diagram.</p>
+            </div>
+        </div>
+
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+
+<script>
+    mermaid.initialize({
+        startOnLoad: false,
+        theme: 'default',
+        securityLevel: 'loose'
+    });
+
+    document.getElementById('generate-btn').addEventListener('click', async function () {
+
+        const topicId = document.getElementById('topic-select').value;
+        const customTopic = document.getElementById('custom-topic').value.trim();
+        const topic = customTopic || topicId;
+        const useAi = document.getElementById('use-ai').checked;
+
+        if (!topic) {
+            alert("Please select or enter a topic.");
+            return;
+        }
+
+        const btn = this;
+        btn.disabled = true;
+        btn.textContent = "⏳ Generating...";
+
+        const outputPanel = document.getElementById('output-panel');
+        outputPanel.innerHTML = `
+            <div class="loading">
+                <div class="spinner"></div>
+                <p>Generating diagram...</p>
+            </div>
+        `;
+
+        try {
+            const response = await fetch('/api/generate/visual', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    topic: topic,
+                    visualization_type: "diagram",
+                    use_ai: useAi
+                })
+            });
+
+            const result = await response.json();
+
+            if (!result.success) {
+                throw new Error(result.error || "Failed to generate diagram");
+            }
+
+            const data = result.data;
+
+            outputPanel.innerHTML = `
+                <div class="output-content">
+
+                    <div class="output-header">
+                        <h2>${data.title || "Generated Diagram"}</h2>
+                        <span class="viz-type-badge">Diagram</span>
+                    </div>
+
+                    ${data.description ? `
+                    <div class="explanation-section">
+                        <h3>📋 Description</h3>
+                        <p>${data.description}</p>
+                    </div>` : ""}
+
+                    ${data.mermaid_diagram ? `
+                    <div class="explanation-section">
+                        <h3>📊 Diagram</h3>
+                        <div class="mermaid">
+${data.mermaid_diagram}
+                        </div>
+                    </div>` : ""}
+
+                    ${data.components ? `
+                    <div class="explanation-section">
+                        <h3>🧩 Key Components</h3>
+                        <ul class="components-list">
+                            ${data.components.map(c => `<li>${c}</li>`).join('')}
+                        </ul>
+                    </div>` : ""}
+
+                    ${data.visual_aids ? `
+                    <div class="explanation-section">
+                        <h3>🧩 Visual Concepts</h3>
+                        <ul class="components-list">
+                            ${data.visual_aids.map(c => `<li>${c}</li>`).join('')}
+                        </ul>
+                    </div>` : ""}
+
+                    ${data.interpretation_guide ? `
+                    <div class="explanation-section">
+                        <h3>📖 How to Read the Diagram</h3>
+                        <p>${data.interpretation_guide}</p>
+                    </div>` : ""}
+
+                </div>
+            `;
+
+            // Force Mermaid re-render only if diagram exists
+            if (data.mermaid_diagram) {
+                mermaid.initialize({ startOnLoad: false });
+                mermaid.run({ querySelector: '.mermaid' });
+            }
+
+        } catch (err) {
+            outputPanel.innerHTML = `
+                <div class="error">
+                    <p>❌ ${err.message}</p>
+                </div>
+            `;
+        }
+
+        btn.disabled = false;
+        btn.textContent = "🎨 Generate Diagram";
+    });
+</script>
+{% endblock %}

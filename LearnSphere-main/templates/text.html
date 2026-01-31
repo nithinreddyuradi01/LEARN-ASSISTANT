@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}Text Explanation{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <h1 class="page-title">
+        <span class="page-icon">📝</span>
+        Text Explanation
+    </h1>
+    <p class="page-subtitle">
+        Get AI-generated explanations of ML concepts at your preferred learning level.
+    </p>
+</section>
+
+<section class="section">
+    <div class="content-grid">
+        <!-- Input Form -->
+        <div class="input-panel">
+            <h3 class="panel-title">What would you like to learn?</h3>
+
+            <div class="form-group">
+                <label for="topic-select">📚 Machine Learning Topic</label>
+                <select id="topic-select" class="form-select">
+                    <option value="">-- Select a topic --</option>
+                    {% for topic in topics %}
+                    <option value="{{ topic.id }}">{{ topic.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="custom-topic">Or enter a custom topic</label>
+                <input type="text" id="custom-topic" class="form-input"
+                    placeholder="e.g., Gradient Boosting, LSTM Networks...">
+            </div>
+
+            <div class="form-group">
+                <label>📊 Explanation Depth</label>
+                <div class="depth-selector">
+                    <label class="depth-option">
+                        <input type="radio" name="depth" value="beginner" checked>
+                        <span class="depth-label">Simple</span>
+                    </label>
+                    <label class="depth-option">
+                        <input type="radio" name="depth" value="intermediate">
+                        <span class="depth-label">Intermediate</span>
+                    </label>
+                    <label class="depth-option">
+                        <input type="radio" name="depth" value="advanced">
+                        <span class="depth-label">Advanced</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="use-ai">
+                    <span>Use AI to generate fresh content</span>
+                </label>
+            </div>
+
+            <button id="generate-btn" class="btn btn-primary btn-full">
+                ✨ Generate Explanation
+            </button>
+        </div>
+
+        <!-- Output Area -->
+        <div class="output-panel" id="output-panel">
+            <div class="output-placeholder">
+                <span class="placeholder-icon">📖</span>
+                <p>Select a topic and click "Generate Explanation" to begin learning!</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Tips Section -->
+<section class="section section-gray">
+    <h2 class="section-title">💡 Tips for Better Learning</h2>
+
+    <div class="tips-grid">
+        <div class="tip-card">
+            <div class="tip-icon">🎯</div>
+            <h4>Be Specific</h4>
+            <p>The more specific your topic, the more targeted the explanation.</p>
+        </div>
+        <div class="tip-card">
+            <div class="tip-icon">📚</div>
+            <h4>Build Foundation</h4>
+            <p>Start with beginner level to build a strong conceptual base.</p>
+        </div>
+        <div class="tip-card">
+            <div class="tip-icon">🔄</div>
+            <h4>Iterate</h4>
+            <p>Try different depth levels to deepen your understanding.</p>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('generate-btn').addEventListener('click', async function () {
+        const topicSelect = document.getElementById('topic-select').value;
+        const customTopic = document.getElementById('custom-topic').value.trim();
+        const topic = customTopic || topicSelect;
+        const level = document.querySelector('input[name="depth"]:checked').value;
+        const useAi = document.getElementById('use-ai').checked;
+
+        if (!topic) {
+            alert('Please select or enter a topic');
+            return;
+        }
+
+        const btn = this;
+        btn.disabled = true;
+        btn.textContent = '⏳ Generating...';
+
+        const outputPanel = document.getElementById('output-panel');
+        outputPanel.innerHTML = '<div class="loading"><div class="spinner"></div><p>Generating explanation...</p></div>';
+
+        try {
+            const response = await fetch('/api/generate/text', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ topic, level, use_ai: useAi })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                const data = result.data;
+                outputPanel.innerHTML = `
+                <div class="output-content">
+                    <div class="output-header">
+                        <h2>${data.topic_name || data.title}</h2>
+                        <span class="source-badge ${data.source}">${data.source === 'preloaded' ? '📚 Preloaded' : '🤖 AI Generated'}</span>
+                    </div>
+                    
+                    <div class="explanation-section">
+                        <h3>📋 Overview</h3>
+                        <p>${data.overview}</p>
+                    </div>
+                    
+                    <div class="explanation-section">
+                        <h3>📖 Explanation (${level})</h3>
+                        <div class="explanation-text">${data.explanation}</div>
+                    </div>
+                    
+                    ${data.key_concepts ? `
+                    <div class="explanation-section">
+                        <h3>🔑 Key Concepts</h3>
+                        <ul class="concept-list">
+                            ${data.key_concepts.map(c => `<li>${c}</li>`).join('')}
+                        </ul>
+                    </div>
+                    ` : ''}
+                    
+                    ${data.practical_example ? `
+                    <div class="explanation-section">
+                        <h3>💼 Practical Example</h3>
+                        <p>${data.practical_example}</p>
+                    </div>
+                    ` : ''}
+                    
+                    ${data.tips ? `
+                    <div class="explanation-section">
+                        <h3>💡 Tips</h3>
+                        <ul class="tips-list">
+                            ${data.tips.map(t => `<li>${t}</li>`).join('')}
+                        </ul>
+                    </div>
+                    ` : ''}
+                </div>
+            `;
+            } else {
+                outputPanel.innerHTML = `<div class="error"><p>Error: ${result.error}</p></div>`;
+            }
+        } catch (error) {
+            outputPanel.innerHTML = `<div class="error"><p>Error: ${error.message}</p></div>`;
+        }
+
+        btn.disabled = false;
+        btn.textContent = '✨ Generate Explanation';
+    });
+</script>
+{% endblock %}

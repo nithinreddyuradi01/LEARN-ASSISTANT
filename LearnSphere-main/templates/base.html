@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}LearnSphere{% endblock %} - ML Learning Assistant</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="{{ url_for('home') }}" class="nav-logo">
+                <span class="logo-icon">🎯</span>
+                <span class="logo-text">OpenSphere</span>
+            </a>
+            
+            <div class="nav-links">
+                <a href="{{ url_for('home') }}" class="nav-link {% if request.endpoint == 'home' %}active{% endif %}">
+                    <span class="nav-icon">🏠</span>
+                    <span>Home</span>
+                </a>
+                <a href="{{ url_for('text_explanation') }}" class="nav-link {% if request.endpoint == 'text_explanation' %}active{% endif %}">
+                    <span class="nav-icon">📝</span>
+                    <span>Text</span>
+                </a>
+                <a href="{{ url_for('code_generation') }}" class="nav-link {% if request.endpoint == 'code_generation' %}active{% endif %}">
+                    <span class="nav-icon">💻</span>
+                    <span>Code</span>
+                </a>
+                <a href="{{ url_for('audio_learning') }}" class="nav-link {% if request.endpoint == 'audio_learning' %}active{% endif %}">
+                    <span class="nav-icon">🎧</span>
+                    <span>Audio</span>
+                </a>
+                <a href="{{ url_for('visual_learning') }}" class="nav-link {% if request.endpoint == 'visual_learning' %}active{% endif %}">
+                    <span class="nav-icon">📊</span>
+                    <span>Visual</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-content">
+            <p>© 2024 LearnSphere - AI-Powered ML Learning Assistant</p>
+            <p class="footer-links">
+                <a href="#">About</a> · <a href="#">Privacy</a> · <a href="#">Terms</a>
+            </p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

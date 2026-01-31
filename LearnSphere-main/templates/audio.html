@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Audio Learning{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <h1 class="page-title">
+        <span class="page-icon">🎧</span>
+        Audio Learning
+    </h1>
+    <p class="page-subtitle">
+        Listen to AI-generated audio explanations of ML concepts—perfect for learning on the go!
+    </p>
+</section>
+
+<section class="section">
+    <div class="content-grid">
+        <!-- Input Form -->
+        <div class="input-panel">
+            <h3 class="panel-title">What would you like to listen to?</h3>
+
+            <div class="form-group">
+                <label for="topic-select">📚 Machine Learning Topic</label>
+                <select id="topic-select" class="form-select">
+                    <option value="">-- Select a topic --</option>
+                    {% for topic in topics %}
+                    <option value="{{ topic.id }}">{{ topic.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="custom-topic">Or enter a custom topic</label>
+                <input type="text" id="custom-topic" class="form-input" placeholder="e.g., Attention mechanisms...">
+            </div>
+
+            <div class="form-group">
+                <label>⏱️ Audio Length</label>
+                <div class="depth-selector">
+                    <label class="depth-option">
+                        <input type="radio" name="duration" value="1 minute">
+                        <span class="depth-label">1 minute</span>
+                    </label>
+                    <label class="depth-option">
+                        <input type="radio" name="duration" value="2 minutes" checked>
+                        <span class="depth-label">2 minutes</span>
+                    </label>
+                    <label class="depth-option">
+                        <input type="radio" name="duration" value="3 minutes">
+                        <span class="depth-label">3 minutes</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="use-ai">
+                    <span>Use AI to generate fresh content</span>
+                </label>
+            </div>
+
+            <button id="generate-btn" class="btn btn-primary btn-full">
+                🎵 Generate Audio Script
+            </button>
+        </div>
+
+        <!-- Output Area -->
+        <div class="output-panel" id="output-panel">
+            <div class="output-placeholder">
+                <span class="placeholder-icon">🎧</span>
+                <p>Select a topic and click "Generate Audio Script" to create podcast-style content!</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Tips Section -->
+<section class="section section-gray">
+    <h2 class="section-title">🎵 Audio Learning Tips</h2>
+
+    <div class="tips-grid">
+        <div class="tip-card">
+            <div class="tip-icon">🎙️</div>
+            <h4>Listen While Moving</h4>
+            <p>Perfect for commutes, walks, or gym sessions.</p>
+        </div>
+        <div class="tip-card">
+            <div class="tip-icon">🔄</div>
+            <h4>Repeat & Review</h4>
+            <p>Listen multiple times to reinforce concepts.</p>
+        </div>
+        <div class="tip-card">
+            <div class="tip-icon">📝</div>
+            <h4>Take Notes</h4>
+            <p>After listening, jot down key takeaways.</p>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('generate-btn').addEventListener('click', async function () {
+        const topicSelect = document.getElementById('topic-select').value;
+        const customTopic = document.getElementById('custom-topic').value.trim();
+        const topic = customTopic || topicSelect;
+        const duration = document.querySelector('input[name="duration"]:checked').value;
+        const useAi = document.getElementById('use-ai').checked;
+
+        if (!topic) {
+            alert('Please select or enter a topic');
+            return;
+        }
+
+        const btn = this;
+        btn.disabled = true;
+        btn.textContent = '⏳ Generating...';
+
+        const outputPanel = document.getElementById('output-panel');
+        outputPanel.innerHTML = '<div class="loading"><div class="spinner"></div><p>Generating audio script...</p></div>';
+
+        try {
+            const response = await fetch('/api/generate/audio', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ topic, duration, use_ai: useAi })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                const data = result.data;
+                outputPanel.innerHTML = `
+                <div class="output-content">
+                    <div class="output-header">
+                        <h2>${data.topic_name || data.title}</h2>
+                        <span class="duration-badge">⏱️ ${data.duration}</span>
+                    </div>
+                    
+                    <div class="audio-player-section">
+                        <div class="audio-player-placeholder">
+                            <span class="audio-icon">🎧</span>
+                            <p>Audio Player</p>
+                            <small>Text-to-Speech integration coming soon!</small>
+                            <button class="btn btn-primary" onclick="readAloud()">🔊 Read Aloud (Browser TTS)</button>
+                        </div>
+                    </div>
+                    
+                    <div class="explanation-section">
+                        <h3>📜 Audio Script</h3>
+                        <div id="audio-script" class="audio-script">${formatScript(data.script)}</div>
+                        <button class="btn btn-secondary btn-small" onclick="copyScript()">📋 Copy Script</button>
+                    </div>
+                    
+                    ${data.key_takeaways ? `
+                    <div class="explanation-section">
+                        <h3>🎯 Key Takeaways</h3>
+                        <ul class="takeaways-list">
+                            ${data.key_takeaways.map(t => `<li>${t}</li>`).join('')}
+                        </ul>
+                    </div>
+                    ` : ''}
+                    
+                    ${data.suggested_next_listen ? `
+                    <div class="explanation-section">
+                        <h3>⏭️ Listen Next</h3>
+                        <p>${data.suggested_next_listen}</p>
+                    </div>
+                    ` : ''}
+                </div>
+            `;
+            } else {
+                outputPanel.innerHTML = `<div class="error"><p>Error: ${result.error}</p></div>`;
+            }
+        } catch (error) {
+            outputPanel.innerHTML = `<div class="error"><p>Error: ${error.message}</p></div>`;
+        }
+
+        btn.disabled = false;
+        btn.textContent = '🎵 Generate Audio Script';
+    });
+
+    function formatScript(script) {
+        // Replace [pause] markers with visual breaks
+        return script.replace(/\[pause\]/g, '<span class="pause-marker">⸙ pause ⸙</span>');
+    }
+
+    function copyScript() {
+        const script = document.getElementById('audio-script').textContent;
+        navigator.clipboard.writeText(script).then(() => {
+            alert('Script copied to clipboard!');
+        });
+    }
+
+    function readAloud() {
+        const script = document.getElementById('audio-script').textContent.replace(/⸙ pause ⸙/g, ', ');
+        const utterance = new SpeechSynthesisUtterance(script);
+        utterance.rate = 0.9;
+        utterance.pitch = 1;
+        speechSynthesis.speak(utterance);
+    }
+</script>
+{% endblock %}

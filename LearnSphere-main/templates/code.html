@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block title %}Code Generation{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <h1 class="page-title">
+        <span class="page-icon">💻</span>
+        Code Generation
+    </h1>
+    <p class="page-subtitle">
+        Generate Machine Learning Python code with detailed explanations for any ML concept.
+    </p>
+</section>
+
+<section class="section">
+    <div class="content-grid">
+        <!-- Input Form -->
+        <div class="input-panel">
+            <h3 class="panel-title">What code would you like to generate?</h3>
+
+            <div class="form-group">
+                <label for="topic-select">📚 Machine Learning Topic</label>
+                <select id="topic-select" class="form-select">
+                    <option value="">-- Select a topic --</option>
+                    {% for topic in topics %}
+                    <option value="{{ topic.id }}">{{ topic.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="custom-topic">Or describe what you want to code</label>
+                <input type="text" id="custom-topic" class="form-input"
+                    placeholder="e.g., Linear regression with sklearn, Random forest classifier...">
+            </div>
+
+            <div class="form-group">
+                <label>⚙️ Code Complexity</label>
+                <div class="depth-selector">
+                    <label class="depth-option">
+                        <input type="radio" name="complexity" value="beginner">
+                        <span class="depth-label">Basic</span>
+                    </label>
+                    <label class="depth-option">
+                        <input type="radio" name="complexity" value="intermediate" checked>
+                        <span class="depth-label">Intermediate</span>
+                    </label>
+                    <label class="depth-option">
+                        <input type="radio" name="complexity" value="advanced">
+                        <span class="depth-label">Advanced</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="use-ai">
+                    <span>Use AI to generate fresh code</span>
+                </label>
+            </div>
+
+            <button id="generate-btn" class="btn btn-primary btn-full">
+                ⚡ Generate Code
+            </button>
+        </div>
+
+        <!-- Output Area -->
+        <div class="output-panel" id="output-panel">
+            <div class="output-placeholder">
+                <span class="placeholder-icon">💻</span>
+                <p>Select a topic and click "Generate Code" to see working Python examples!</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Tips Section -->
+<section class="section section-gray">
+    <h2 class="section-title">💡 Code Learning Tips</h2>
+
+    <div class="tips-grid">
+        <div class="tip-card">
+            <div class="tip-icon">📋</div>
+            <h4>Copy & Run</h4>
+            <p>All code examples are designed to run directly in your Python environment.</p>
+        </div>
+        <div class="tip-card">
+            <div class="tip-icon">🔍</div>
+            <h4>Read Comments</h4>
+            <p>Every line has inline comments explaining what the code does.</p>
+        </div>
+        <div class="tip-card">
+            <div class="tip-icon">🧪</div>
+            <h4>Experiment</h4>
+            <p>Modify the code and see what happens—that's how you learn best!</p>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('generate-btn').addEventListener('click', async function () {
+        const topicSelect = document.getElementById('topic-select').value;
+        const customTopic = document.getElementById('custom-topic').value.trim();
+        const topic = customTopic || topicSelect;
+        const complexity = document.querySelector('input[name="complexity"]:checked').value;
+        const useAi = document.getElementById('use-ai').checked;
+
+        if (!topic) {
+            alert('Please select or enter a topic');
+            return;
+        }
+
+        const btn = this;
+        btn.disabled = true;
+        btn.textContent = '⏳ Generating...';
+
+        const outputPanel = document.getElementById('output-panel');
+        outputPanel.innerHTML = '<div class="loading"><div class="spinner"></div><p>Generating code...</p></div>';
+
+        try {
+            const response = await fetch('/api/generate/code', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ topic, complexity, use_ai: useAi })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                const data = result.data;
+                outputPanel.innerHTML = `
+                <div class="output-content">
+                    <div class="output-header">
+                        <h2>🐍 ${data.topic_name || data.title}</h2>
+                        <div class="code-actions">
+                            <button class="btn btn-small" onclick="copyCode()">📋 Copy Code</button>
+                            <button class="btn btn-small btn-secondary" onclick="downloadCode()">💾 Download</button>
+                        </div>
+                    </div>
+                    
+                    ${data.description ? `
+                    <div class="explanation-section">
+                        <p>${data.description}</p>
+                    </div>
+                    ` : ''}
+                    
+                    <div class="code-section">
+                        <pre><code id="generated-code">${escapeHtml(data.code)}</code></pre>
+                    </div>
+                    
+                    ${data.dependencies ? `
+                    <div class="explanation-section">
+                        <h3>📦 Required Dependencies</h3>
+                        <div class="dependencies-list">
+                            ${data.dependencies.map(d => `<span class="dependency-tag">${d}</span>`).join('')}
+                        </div>
+                        <code class="install-cmd">pip install ${data.dependencies.join(' ')}</code>
+                    </div>
+                    ` : ''}
+                    
+                    ${data.how_to_run ? `
+                    <div class="explanation-section">
+                        <h3>🏃 How to Run This Code</h3>
+                        <ol class="steps-list">
+                            ${data.how_to_run.map(s => `<li>${s}</li>`).join('')}
+                        </ol>
+                    </div>
+                    ` : ''}
+                    
+                    ${data.expected_output ? `
+                    <div class="explanation-section">
+                        <h3>📤 Expected Output</h3>
+                        <p>${data.expected_output}</p>
+                    </div>
+                    ` : ''}
+                </div>
+            `;
+            } else {
+                outputPanel.innerHTML = `<div class="error"><p>Error: ${result.error}</p></div>`;
+            }
+        } catch (error) {
+            outputPanel.innerHTML = `<div class="error"><p>Error: ${error.message}</p></div>`;
+        }
+
+        btn.disabled = false;
+        btn.textContent = '⚡ Generate Code';
+    });
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function copyCode() {
+        const code = document.getElementById('generated-code').textContent;
+        navigator.clipboard.writeText(code).then(() => {
+            alert('Code copied to clipboard!');
+        });
+    }
+
+    function downloadCode() {
+        const code = document.getElementById('generated-code').textContent;
+        const blob = new Blob([code], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'ml_example.py';
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+</script>
+{% endblock %}
